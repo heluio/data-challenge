@@ -1,3 +1,87 @@
+# Helu Data Challenge — Solution Overview
+
+---
+
+## How to Run
+
+### 1. Prerequisites
+- Docker & Docker Compose
+- Python 3.10+
+- Pandas, PyYAML, NumPy, and SQLite3 (built-in with Python)
+
+### 2. Start the Subscription API
+From the project root, run:
+```bash
+docker compose up --build -d
+```
+*Note: The `-d` flag runs it in the background so you can keep using your terminal.*
+
+### 3. Run the Data Pipeline
+Execute the main script to ingest, clean, and model the data from the src folder:
+```bash
+python3 main.py
+```
+This will generate the corresponding DB `reports.db`.
+
+---
+
+## How to Query the Report
+
+The final report is stored in a **SQLite database** (`reports.db`) for robust querying.
+
+### Option A: Using SQLite CLI
+```bash
+sqlite3 reports.db
+sqlite> SELECT country, platform, SUM(mrr_eur) FROM cfo_metrics GROUP BY 1, 2;
+```
+
+### Option B: Using Python/Pandas
+```python
+import sqlite3
+import pandas as pd
+
+with sqlite3.connect('reports.db') as conn:
+    report = pd.read_sql("SELECT * FROM cfo_metrics", conn)
+    print(report.head())
+```
+
+#### docs on how to use sqlite3: https://docs.python.org/3/library/sqlite3.html
+
+---
+
+## Design Decisions & Architecture
+
+### 1. Multi-Layer Architecture (Medallion-ish)
+- **Bronze (Load)**: Raw data ingestion from JSON/CSV endpoints.
+- **Silver (Stage)**: Data quality enforcement. We drop rows with nulls in PKs, negative amounts, or invalid status/currency.
+- **Gold (Models)**: Business logic application. This is where currency conversion and MRR calculations happen.
+
+### 2. Normalization Logic
+- **Currency**: All amounts are converted to **EUR** using the most recent monthly exchange rate.
+- **Status Mapping**: Unified diverse platform statuses into three core categories: `ACQUISITION`, `RENEWAL`, and `CANCELLATION`.
+- **Subscription Types**: Standardized into `monthly` and `yearly` to ensure clean groupings.
+
+### 3. MRR Calculation
+- **Prorating**: Yearly plans are divided by 12 to reflect actual "Monthly Recurring Revenue".
+- **Business Rule**: Cancelled subscriptions contribute **0.0** to the MRR of the period, as per the CFO's requirement.
+
+
+---
+
+## Next Steps & Improvements
+If this were a production system and we chose to keep it productive:
+0. **Resolve and redifene the code base on all TODO missing**
+1. **Real review of bussness logic**: see if the requeriments are according to the real need, for example if granularity is ok and review if asumptions were correct (i assumed for example that legacy column did not matter at all)
+2. **Schema Evolution**: Move mapping and validation rules (like status keywords) to `schemas.yaml` to avoid hardcoding logic in Python. Add missing ones
+3. **Extra Test**: Most of the test were implemented as a demo, more test should be implemented base on the quality of the current data, for example we have in the report some empty fields in the country column
+4. **Incremental Loading**: Transition from "Full Refresh" to an incremental strategy using watermarks (event timestamps) to save resources.
+5. **Observability**: Add a logging and alerting system to notify the team if data quality drops (e.g., more than 5% of rows rejected in the Silver layer).
+6. **CI/CD Pipeline**: Automate the execution and testing of the pipeline upon every code change.
+
+---
+
+## Original Task Description
+
 # Data Engineering — Technical Assignment
 
 The goal of this assignment is:
@@ -83,4 +167,3 @@ These are optional — only if you have time and want to go further:
 - **We evaluate understanding over output.** You should be able to explain your code and design choices in a follow-up interview.
 
 Good luck and have fun!
-

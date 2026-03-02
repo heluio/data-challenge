@@ -1,0 +1,72 @@
+# schemas.yaml
+api_config:
+  base_url: "http://localhost:5050"
+
+general_config:
+  bucket_name: 'EXAMPLE'
+
+sources:
+  apfel:
+    endpoint: "/apfel/subscriptions"
+    format: "json"
+    primary_key: "event_id"
+    columns:
+      - name: "event_id"
+        tests: ["unique", "not_null"]
+      - name: "event_timestamp"
+        tests: ["not_null"]
+      - name: "event_type"
+        tests: 
+          - accepted_values: ["SUBSCRIPTION_STARTED", "SUBSCRIPTION_RENEWED", "SUBSCRIPTION_CANCELLED"]
+      - name: "amount"
+        tests: ["positive"]
+      - name: "currency"
+        tests:
+          - accepted_values: [ "EUR", "Euro", "USD" ]
+      - name: "country_code"
+        tests: ["not_null"]
+
+  fenster:
+    endpoint: "/fenster/subscriptions"
+    format: "csv"
+    primary_key: "id"
+    columns:
+      - name: "id"
+        tests: ["unique", "not_null"]
+      - name: "ts"
+        tests: ["not_null"]
+      - name: "type"
+        tests:
+          - accepted_values: ["new", "renew", "cancel"]
+      - name: "price"
+        tests: ["positive"]
+      - name: "ccy"
+        tests:
+          - accepted_values: [ "EUR", "Euro", "USD" ]
+      - name: "ctry"
+        tests: ["not_null"]
+      - name: "plan"
+        tests: ["not_null"]
+
+  exchange_rates:
+    endpoint: "/exchange-rates"
+    format: "csv"
+    columns:
+      - name: "date"
+        tests: ["not_null"]
+      - name: "currency"
+        tests:
+          - accepted_values: ["USD"]
+      - name: "rate_to_eur"
+        tests: ["positive"]
+
+report:
+  output_format: "sqlite"
+  columns:
+    - platform
+    - subscription_type
+    - country
+    - acquisitions
+    - renewals
+    - cancellations
+    - mrr_eur
